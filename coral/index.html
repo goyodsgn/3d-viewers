@@ -70,6 +70,17 @@ main{display:grid;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr)
 #fresh{height:34px;margin:0;font-size:13px}
 #bar{left:12px;right:12px;bottom:10px;padding:4px 12px 4px 4px;gap:10px}#play{height:34px;min-width:60px;font-size:14px}#bar input{height:34px}
 }
+/* small, low frame: the article on a phone */
+@media(max-width:559px) and (max-height:560px){
+main{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#stage{height:auto;min-height:0;flex:1}
+#panel{flex:none;padding:8px 12px 10px;border-top:1px solid var(--line);overflow:visible}
+#panel h1,#panel p,.ends,#fresh{display:none}
+.set{gap:4px;margin:0 0 4px}.set button{height:32px;font-size:13px;padding:0}
+.row{border:0;padding:0}#rows .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}.row label{font-size:13px;padding-right:10px;width:136px;white-space:nowrap}
+#rows input{height:30px}#rows .row:last-child,.row:has(.colors){display:none}
+#bar{left:8px;right:8px;bottom:8px;padding:3px 10px 3px 3px;gap:8px}#play{height:32px;min-width:52px;font-size:13px}#bar input{height:32px}#bar output{font-size:13px}
+}
 </style>
 <aside id="panel">
   <h1 id="ttl">산호 성장</h1>
@@ -206,7 +217,7 @@ camera.position.set(1.7, 1.35, 2.7); controls.target.set(0, 0.4, 0);
 const off = new THREE.Vector3();
 function frameView(size, height, ease) {
   mid += (height - mid) * ease;
-  const next = fit + (size - fit) * ease, r = next / fit; fit = next;
+  const next = fit + (size * (renderer.domElement.clientHeight < 300 ? 1.18 : 1) - fit) * ease, r = next / fit; fit = next;
   off.copy(camera.position).sub(controls.target).multiplyScalar(r);
   controls.minDistance = fit; controls.maxDistance = fit * 6;
   controls.target.set(0, mid, 0); camera.position.copy(controls.target).add(off);
@@ -215,7 +226,7 @@ function resize() {
   const { clientWidth: w, clientHeight: h } = $("stage");
   renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = w > h ? 32 : 2 * Math.atan(Math.tan(16 * Math.PI / 180) * Math.min(1.7, h / w)) * 180 / Math.PI;
-  camera.setViewOffset(w, h, 0, 30, w, h); camera.updateProjectionMatrix();
+  camera.setViewOffset(w, h, 0, h < 300 ? 12 : 30, w, h); camera.updateProjectionMatrix();
 }
 const watch = new ResizeObserver(resize); watch.observe($("stage")); resize();
 
