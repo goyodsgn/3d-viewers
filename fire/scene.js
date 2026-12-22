@@ -109,7 +109,7 @@ vec4 outside(vec3 ro, vec3 rd, float ta, float tb, float steps, float jit){
   float t0 = max(ta, max(lo.x, max(lo.y, lo.z))), t1 = min(tb, min(hi.x, min(hi.y, hi.z))); vec3 col = vec3(0); float tr = 1.; if (t1 <= t0) return vec4(col, 1.);
   float dt = (t1 - t0) / steps, t = t0 + dt * jit;
   for (float i = 0.; i < steps; i++, t += dt) {
-    vec3 p = ro + rd * t; vec2 s = texture(spl, (p - o0) / dimS).rg; if (s.r + s.g < .015) continue;
+    vec3 p = ro + rd * t; vec2 s = texture(spl, (p - o0) / dimS).rg; vec2 rim = dimS.xz * .5 - abs(p.xz); s *= smoothstep(.06, .5, min(rim.x, rim.y) + (noise(p * 5.) - .5) * .3); if (s.r + s.g < .015) continue;   // no straight cut where the computed space ends
     float n = noise(p * 9. - vec3(0, time * 1.3, 0)) * .6 + noise(p * 20. - vec3(0, time * 2.2, 0)) * .4;
     float d = smoothstep(.16, .5, s.r * (.7 + .6 * n)), h = clamp(.5 + (n - .5) * 1.1, 0., 1.);
     float k = clamp(s.g * 1.7 * 1.3 - (1. - n) * .85, 0., 1.);
