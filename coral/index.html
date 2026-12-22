@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>산호 성장 뷰어</title>
+<meta name="claude:search" content="슬라이더로 모양을 바꾸는 3D 산호 성장 뷰어. 작은 구가 접히고 갈라지며 산호로 자라는 과정을 재생하고, 마우스로 돌려 보고 확대할 수 있다. Interactive procedural coral, differential growth simulation in three.js with sliders and a timeline.">
+<style>
+:root{color-scheme:light dark;--stage:light-dark(#bcd9d8,#0c2024);--bg:light-dark(#fff,#14282c);--ink:light-dark(#14282c,#eaf3f2);--sub:light-dark(#54686b,#9db3b5);--line:light-dark(#cfdcdc,#2d454a);--hit:light-dark(#c23b3b,#ff8f7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--hit);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100vh;height:100dvh}
+</style>
+</head>
+<body>
+<main>
+<style>
+#stage{position:relative;background:var(--stage);overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+#msg{position:absolute;inset:auto 24px 100px;text-align:center;color:var(--ink)}
+#bar{position:absolute;left:24px;right:24px;bottom:20px;display:flex;align-items:center;gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 16px 6px 6px}
+#play{flex:none;min-width:76px;height:44px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer}
+#bar output{flex:none;width:3.2em;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--sub)}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(var(--hit),var(--hit)) 0/var(--p,0%) 100% no-repeat var(--line)}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:3px;background:var(--hit)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7.5px;border-radius:50%;background:var(--bg);border:2px solid var(--hit)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--hit)}
+</style>
+<section id="stage" aria-label="3D 산호">
+  <div id="msg">산호를 준비하고 있어요</div>
+  <div id="bar">
+    <button id="play">멈춤</button>
+    <input id="time" type="range" min="0" max="1000" value="0" aria-label="성장 시점">
+    <output id="pct">0%</output>
+  </div>
+</section>
+<style>
+#panel{overflow-y:auto;border-left:1px solid var(--line);padding:28px 24px 32px}
+h1{font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+#panel p{margin:0 0 22px;color:var(--sub);font-size:15px}
+.set{display:flex;gap:8px;margin-bottom:22px}
+.set button{flex:1;height:44px;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer;font-size:15px;white-space:nowrap}
+.set button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:600}
+.row{border-top:1px solid var(--line);padding:12px 0 2px}
+.row label{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+.row output{font-weight:400;color:var(--sub);font-variant-numeric:tabular-nums}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin:-8px 0 8px}
+.colors{display:flex;gap:10px;padding:10px 0 14px}
+.colors button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);cursor:pointer;padding:0}
+.colors button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+#fresh{width:100%;height:46px;margin-top:8px;border:1px solid var(--ink);border-radius:6px;background:none;cursor:pointer}
+@media(max-width:820px){main{display:block;height:auto}#stage{height:62vh;height:62svh;min-height:380px}#panel{border-left:0;border-top:1px solid var(--line);padding:24px 24px 40px}#bar{left:16px;right:16px;bottom:14px}}
+</style>
+<aside id="panel">
+  <h1>산호 성장</h1>
+  <p>작은 구의 표면이 계속 늘어나다가, 갈 곳이 없어지면 접히고 갈라져요.</p>
+  <div class="set" id="presets"></div>
+  <div id="rows"></div>
+  <div class="row"><label>색</label><div class="colors" id="colors"></div></div>
+  <button id="fresh">새로운 모양으로 다시 키우기</button>
+</aside>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+const $ = id => document.getElementById(id);
+
+// ---- settings ----
+const SLIDERS = [
+  { id: "fold", name: "주름 굵기", min: 2.2, max: 4, step: 0.1, lo: "촘촘하게", hi: "굵직하게" },
+  { id: "branch", name: "갈라짐", min: 0, max: 1.5, step: 0.05, lo: "둥글게", hi: "가지로" },
+  { id: "up", name: "위로 뻗는 힘", min: 0, max: 1.5, step: 0.05, lo: "사방으로", hi: "위로" },
+  { id: "speed", name: "성장 속도", min: 0.25, max: 3, step: 0.25, lo: "느리게", hi: "빠르게" },
+];
+const PRESETS = [
+  { name: "둥근 산호", fold: 2.6, branch: 0.1, up: 0.1, seed: 7 },
+  { name: "가지 산호", fold: 2.8, branch: 1.2, up: 0.7, seed: 12 },
+  { name: "굵은 산호", fold: 3.8, branch: 0.6, up: 0.3, seed: 4 },
+];
+const COLORS = [
+  { name: "분홍", deep: "#8e1f3c", mid: "#f0716a", tip: "#ffd0b8" },
+  { name: "노랑", deep: "#8a4312", mid: "#eeae3c", tip: "#ffe9a8" },
+  { name: "보라", deep: "#3b2273", mid: "#9a7be0", tip: "#e2d2ff" },
+  { name: "흰색", deep: "#6b7f86", mid: "#dfe6e3", tip: "#ffffff" },
+];
+const state = { ...PRESETS[1], speed: 1, color: 0 };
+const phone = matchMedia("(max-width:820px)").matches;
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const TARGET = phone ? 9000 : 15000;
+
+// ---- scene ----
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+catch { $("msg").textContent = "이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저로 열어 주세요."; throw new Error("no webgl"); }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true;
+$("stage").prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+const controls = new OrbitControls(camera, renderer.domElement);
+Object.assign(controls, { enableDamping: true, enablePan: false, autoRotate: !calm, autoRotateSpeed: 0.9, maxPolarAngle: 1.62 });
+scene.add(new THREE.HemisphereLight(0xe6fbff, 0x6f8f92, 1.5));
+const key = new THREE.DirectionalLight(0xfff2e0, 3.4);
+key.position.set(4, 8, 4.5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = 0.035; key.shadow.radius = 5;
+Object.assign(key.shadow.camera, { left: -5, right: 5, top: 6, bottom: -5, near: 1, far: 22 });
+const rim = new THREE.DirectionalLight(0x8fd8ff, 1.6); rim.position.set(-5, 3, -5);
+scene.add(key, rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.ShadowMaterial({ color: 0x0a2a30, opacity: 0.3 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; floor.receiveShadow = true; scene.add(floor);
+
+const CAP = (TARGET + 128) * 4;   // points plus one extra point per edge
+const geo = new THREE.BufferGeometry();
+for (const n of ["position", "normal", "color"]) geo.setAttribute(n, new THREE.BufferAttribute(new Float32Array(CAP * 3), 3).setUsage(THREE.DynamicDrawUsage));
+geo.setIndex(new THREE.BufferAttribute(new Uint32Array(CAP * 6), 1).setUsage(THREE.DynamicDrawUsage));
+const coral = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, clearcoat: 0.25, clearcoatRoughness: 0.5 }));
+coral.castShadow = coral.receiveShadow = true; coral.frustumCulled = false; scene.add(coral);
+
+// ---- growth ----
+let frames = [], total = 165, done = false, t = 0, playing = true, job = 0, worker = null, shown = null, drawn = null;
+function regrow() {
+  worker?.terminate();
+  worker = new Worker("sim.js");
+  const id = ++job; frames = []; done = false; t = 0; shown = null; play(true);
+  worker.onmessage = ({ data }) => {
+    if (data.id !== job) return;
+    if (data.done) { done = true; total = frames.length; if (calm) { t = total - 1; play(false); } return; }
+    let r = 0, y = 0; for (let i = 0; i < data.pos.length; i += 3) { r = Math.max(r, Math.hypot(data.pos[i], data.pos[i + 2])); y = Math.max(y, data.pos[i + 1]); }
+    data.size = Math.max(r * 1.4, y * 0.95); data.mid = y * 0.46; frames.push(data); $("msg").hidden = true;
+  };
+  worker.onerror = () => { $("msg").hidden = false; $("msg").textContent = "계산을 시작하지 못했어요. 새로고침해 주세요."; };
+  worker.postMessage({ id, fold: state.fold, branch: state.branch, up: state.up, seed: state.seed, target: TARGET });
+}
+const cDeep = new THREE.Color(), cMid = new THREE.Color(), cTip = new THREE.Color();
+function paint() { const c = COLORS[state.color]; cDeep.set(c.deep); cMid.set(c.mid); cTip.set(c.tip); shown = null; }
+function show(time) {
+  const i = Math.floor(time), f = frames[Math.min(i, frames.length - 1)], g = frames[Math.min(i + 1, frames.length - 1)], k = time - i;
+  const tag = time + ":" + job; if (shown === tag) return; shown = tag;
+  const p = geo.attributes.position, n = geo.attributes.normal, c = geo.attributes.color, N = f.pos.length;
+  for (let j = 0; j < N; j++) { p.array[j] = f.pos[j] + (g.pos[j] - f.pos[j]) * k; n.array[j] = f.nor[j] + (g.nor[j] - f.nor[j]) * k; }
+  for (let j = 0, v = 0; j < N; j += 3, v++) {
+    const o = f.ao[v] + (g.ao[v] - f.ao[v]) * k, a = Math.min(1, Math.max(0, (o - 0.9) / 2)), b = Math.min(1, Math.max(0, (1.05 - o) / 0.8)), A = a * a * (3 - 2 * a), B = b * b * (3 - 2 * b) * 0.9;
+    for (const [q, ch] of [[0, "r"], [1, "g"], [2, "b"]]) { let x = cMid[ch]; x += (cDeep[ch] - x) * A; x += (cTip[ch] - x) * B; c.array[j + q] = x; }
+  }
+  // round the surface: every edge gets a middle point bent along the surface normals
+  const E = f.edge, X = p.array, M = n.array, C = c.array, nv = N / 3, ne = E.length / 2, all = N + ne * 3;
+  for (let e = 0, m = N; e < ne; e++, m += 3) {
+    const a = E[e * 2] * 3, b = E[e * 2 + 1] * 3, x = X[b] - X[a], y = X[b + 1] - X[a + 1], z = X[b + 2] - X[a + 2];
+    const u = (x * M[a] + y * M[a + 1] + z * M[a + 2]) / 8, w = (x * M[b] + y * M[b + 1] + z * M[b + 2]) / 8;
+    for (let q = 0; q < 3; q++) {
+      X[m + q] = (X[a + q] + X[b + q]) / 2 - u * M[a + q] + w * M[b + q];
+      M[m + q] = (M[a + q] + M[b + q]) / 2; C[m + q] = (C[a + q] + C[b + q]) / 2;
+    }
+  }
+  const count = f.idx.length * 4;
+  if (drawn !== f) {
+    drawn = f; const I = geo.index.array;
+    for (let h = 0, o = 0; h < f.idx.length; h += 3) {
+      const a = f.idx[h], b = f.idx[h + 1], d = f.idx[h + 2], ab = nv + f.eid[h], bd = nv + f.eid[h + 1], da = nv + f.eid[h + 2];
+      I[o++] = a; I[o++] = ab; I[o++] = da; I[o++] = b; I[o++] = bd; I[o++] = ab; I[o++] = d; I[o++] = da; I[o++] = bd; I[o++] = ab; I[o++] = bd; I[o++] = da;
+    }
+    geo.index.clearUpdateRanges(); geo.index.addUpdateRange(0, count); geo.index.needsUpdate = true;
+    geo.setDrawRange(0, count);
+  }
+  for (const a of [p, n, c]) { a.clearUpdateRanges(); a.addUpdateRange(0, all); a.needsUpdate = true; }
+}
+
+// ---- camera: the view pulls back as the coral grows, keeping the viewer's own zoom ----
+let fit = 1.2, mid = 0.4;
+camera.position.set(1.7, 1.35, 2.7); controls.target.set(0, 0.4, 0);
+const off = new THREE.Vector3();
+function frameView(size, height, ease) {
+  mid += (height - mid) * ease;
+  const next = fit + (size - fit) * ease, r = next / fit; fit = next;
+  off.copy(camera.position).sub(controls.target).multiplyScalar(r);
+  controls.minDistance = fit; controls.maxDistance = fit * 6;
+  controls.target.set(0, mid, 0); camera.position.copy(controls.target).add(off);
+}
+function resize() {
+  const { clientWidth: w, clientHeight: h } = $("stage");
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w > h ? 32 : 2 * Math.atan(Math.tan(16 * Math.PI / 180) * Math.min(1.7, h / w)) * 180 / Math.PI;
+  camera.setViewOffset(w, h, 0, 30, w, h); camera.updateProjectionMatrix();
+}
+const watch = new ResizeObserver(resize); watch.observe($("stage")); resize();
+
+let last = performance.now(), held = false;
+function tick(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  if (frames.length) {
+    const end = done ? total - 1 : Math.max(0, frames.length - 1.01);
+    if (playing && !held) t = Math.min(end, t + dt * 24 * state.speed);
+    if (done && playing && t >= end) play(false);
+    show(Math.min(t, frames.length - 1));
+    const cur = frames[Math.floor(Math.min(t, frames.length - 1))];
+    frameView(Math.max(0.7, cur.size), cur.mid, calm ? 1 : 1 - Math.exp(-dt * 4));
+    const q = done ? t / (total - 1) : Math.min(0.99, t / total);
+    if (!held) { $("time").value = q * 1000; fill($("time")); }
+    $("pct").textContent = Math.round(q * 100) + "%";
+  }
+  controls.update(dt); renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(tick);
+
+// ---- controls ----
+const fill = e => e.style.setProperty("--p", (e.value - e.min) / (e.max - e.min) * 100 + "%");
+function play(on) { playing = on; $("play").textContent = on ? "멈춤" : "재생"; }
+$("play").onclick = () => { if (!playing && done && t >= total - 1.01) t = 0; play(!playing); };
+$("time").oninput = e => { held = true; play(false); t = Math.min(e.target.value / 1000 * (total - 1), frames.length - 1); fill(e.target); };
+$("time").onchange = () => { held = false; };
+$("rows").innerHTML = SLIDERS.map(s => `<div class="row"><label for="${s.id}">${s.name}<output id="${s.id}-o"></output></label><input type="range" id="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}"><div class="ends"><span>${s.lo}</span><span>${s.hi}</span></div></div>`).join("");
+$("presets").innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.name}</button>`).join("");
+$("colors").innerHTML = COLORS.map((c, i) => `<button data-i="${i}" aria-label="${c.name}" title="${c.name}" style="background:${c.mid}"></button>`).join("");
+function sync() {
+  for (const s of SLIDERS) { const e = $(s.id); e.value = state[s.id]; fill(e); $(s.id + "-o").textContent = s.id === "speed" ? state.speed + "배" : Math.round((state[s.id] - s.min) / (s.max - s.min) * 100); }
+  [...$("presets").children].forEach((b, i) => b.setAttribute("aria-pressed", ["fold", "branch", "up", "seed"].every(k => PRESETS[i][k] === state[k])));
+  [...$("colors").children].forEach((b, i) => b.setAttribute("aria-pressed", i === state.color));
+}
+let wait;
+for (const s of SLIDERS) $(s.id).oninput = e => { state[s.id] = +e.target.value; sync(); if (s.id !== "speed") { clearTimeout(wait); wait = setTimeout(regrow, 220); } };
+$("presets").onclick = e => { const b = e.target.closest("button"); if (b) { Object.assign(state, PRESETS[b.dataset.i]); sync(); regrow(); } };
+$("colors").onclick = e => { const b = e.target.closest("button"); if (b) { state.color = +b.dataset.i; paint(); sync(); } };
+$("fresh").onclick = () => { state.seed = 1 + Math.floor(Math.random() * 99999); sync(); regrow(); };
+
+// a new version of the page keeps the settings the viewer had
+const start = d => { if (d && d.fold) Object.assign(state, d); paint(); sync(); regrow(); };
+window.claude?.hot?.snapshot?.(() => ({ ...state }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+window.viewer = { state, get ready() { return done; }, seek(q) { t = q * (total - 1); play(false); }, renderer, controls, tick };
+</script>
+</body>
+</html>
