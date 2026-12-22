@@ -6,7 +6,7 @@
 <title>산호 성장 뷰어</title>
 <meta name="claude:search" content="슬라이더로 모양을 바꾸는 3D 산호 성장 뷰어. 작은 구가 접히고 갈라지며 산호로 자라는 과정을 재생하고, 마우스로 돌려 보고 확대할 수 있다. Interactive procedural coral, differential growth simulation in three.js with sliders and a timeline.">
 <style>
-:root{color-scheme:light dark;--stage:light-dark(#bcd9d8,#0c2024);--bg:light-dark(#fff,#14282c);--ink:light-dark(#14282c,#eaf3f2);--sub:light-dark(#54686b,#9db3b5);--line:light-dark(#cfdcdc,#2d454a);--hit:light-dark(#c23b3b,#ff8f7d)}
+:root{color-scheme:light dark;--stage:light-dark(#bcd9d8,#0c2024);--bg:light-dark(#fff,#14282c);--ink:light-dark(#14282c,#eaf3f2);--sub:var(--ink);--line:light-dark(#cfdcdc,#2d454a);--hit:light-dark(#c23b3b,#ff8f7d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
@@ -57,13 +57,26 @@ h1{font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
 .colors button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 #fresh{width:100%;height:46px;margin-top:8px;border:1px solid var(--ink);border-radius:6px;background:none;cursor:pointer}
 @media(max-width:820px){main{display:block;height:auto}#stage{height:62vh;height:62svh;min-height:380px}#panel{border-left:0;border-top:1px solid var(--line);padding:24px 24px 40px}#bar{left:16px;right:16px;bottom:14px}}
+/* low, wide frame, as inside an article: picture and sliders side by side, nothing to scroll */
+@media(min-width:560px) and (max-height:640px){
+main{display:grid;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr) clamp(220px,32vw,300px)}
+#stage{height:auto;min-height:0}
+#panel{display:flex;flex-direction:column;justify-content:space-between;gap:4px;border-top:0;border-left:1px solid var(--line);padding:12px 14px}
+#panel h1,#panel p,.ends{display:none}
+.set{gap:4px;margin:0}.set button{height:32px;font-size:13px;padding:0}
+#rows{display:grid;gap:2px;flex:1;align-content:space-evenly}.row{border:0;padding:0}.row label{font-size:13px}
+#rows input{height:26px}
+.row:has(.colors){display:flex;align-items:center;gap:12px}.colors{padding:0;gap:8px}.colors button{width:26px;height:26px}
+#fresh{height:34px;margin:0;font-size:13px}
+#bar{left:12px;right:12px;bottom:10px;padding:4px 12px 4px 4px;gap:10px}#play{height:34px;min-width:60px;font-size:14px}#bar input{height:34px}
+}
 </style>
 <aside id="panel">
-  <h1>산호 성장</h1>
-  <p>작은 구의 표면이 계속 늘어나다가, 갈 곳이 없어지면 접히고 갈라져요.</p>
+  <h1 id="ttl">산호 성장</h1>
+  <p id="lead">작은 구의 표면이 계속 늘어나다가, 갈 곳이 없어지면 접히고 갈라져요.</p>
   <div class="set" id="presets"></div>
   <div id="rows"></div>
-  <div class="row"><label>색</label><div class="colors" id="colors"></div></div>
+  <div class="row"><label id="clr">색</label><div class="colors" id="colors"></div></div>
   <button id="fresh">새로운 모양으로 다시 키우기</button>
 </aside>
 </main>
@@ -73,23 +86,35 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 const $ = id => document.getElementById(id);
 
+// ---- language: Korean, or English with ?lang=en ----
+const EN = new URLSearchParams(location.search).get("lang") === "en";
+const T = (ko, en) => EN ? en : ko;
+if (EN) {
+  document.documentElement.lang = "en"; document.title = "Coral growth viewer";
+  $("msg").textContent = "Preparing the coral";
+  $("ttl").textContent = "Coral Growth";
+  $("lead").textContent = "The surface of a small sphere keeps expanding. When it runs out of room, it folds and branches.";
+  $("clr").textContent = "Color"; $("fresh").textContent = "Grow a new shape";
+  $("stage").setAttribute("aria-label", "3D coral"); $("time").setAttribute("aria-label", "Growth stage");
+}
+
 // ---- settings ----
 const SLIDERS = [
-  { id: "fold", name: "주름 굵기", min: 2.2, max: 4, step: 0.1, lo: "촘촘하게", hi: "굵직하게" },
-  { id: "branch", name: "갈라짐", min: 0, max: 1.5, step: 0.05, lo: "둥글게", hi: "가지로" },
-  { id: "up", name: "위로 뻗는 힘", min: 0, max: 1.5, step: 0.05, lo: "사방으로", hi: "위로" },
-  { id: "speed", name: "성장 속도", min: 0.25, max: 3, step: 0.25, lo: "느리게", hi: "빠르게" },
+  { id: "fold", name: T("주름 굵기", "Fold thickness"), min: 2.2, max: 4, step: 0.1, lo: T("촘촘하게", "Fine"), hi: T("굵직하게", "Thick") },
+  { id: "branch", name: T("갈라짐", "Branching"), min: 0, max: 1.5, step: 0.05, lo: T("둥글게", "Rounded"), hi: T("가지로", "Branched") },
+  { id: "up", name: T("위로 뻗는 힘", "Upward growth"), min: 0, max: 1.5, step: 0.05, lo: T("사방으로", "All around"), hi: T("위로", "Upward") },
+  { id: "speed", name: T("성장 속도", "Growth speed"), min: 0.25, max: 3, step: 0.25, lo: T("느리게", "Slow"), hi: T("빠르게", "Fast") },
 ];
 const PRESETS = [
-  { name: "둥근 산호", fold: 2.6, branch: 0.1, up: 0.1, seed: 7 },
-  { name: "가지 산호", fold: 2.8, branch: 1.2, up: 0.7, seed: 12 },
-  { name: "굵은 산호", fold: 3.8, branch: 0.6, up: 0.3, seed: 4 },
+  { name: T("둥근 산호", "Round"), fold: 2.6, branch: 0.1, up: 0.1, seed: 7 },
+  { name: T("가지 산호", "Branching"), fold: 2.8, branch: 1.2, up: 0.7, seed: 12 },
+  { name: T("굵은 산호", "Thick"), fold: 3.8, branch: 0.6, up: 0.3, seed: 4 },
 ];
 const COLORS = [
-  { name: "분홍", deep: "#8e1f3c", mid: "#f0716a", tip: "#ffd0b8" },
-  { name: "노랑", deep: "#8a4312", mid: "#eeae3c", tip: "#ffe9a8" },
-  { name: "보라", deep: "#3b2273", mid: "#9a7be0", tip: "#e2d2ff" },
-  { name: "흰색", deep: "#6b7f86", mid: "#dfe6e3", tip: "#ffffff" },
+  { name: T("분홍", "Pink"), deep: "#8e1f3c", mid: "#f0716a", tip: "#ffd0b8" },
+  { name: T("노랑", "Yellow"), deep: "#8a4312", mid: "#eeae3c", tip: "#ffe9a8" },
+  { name: T("보라", "Purple"), deep: "#3b2273", mid: "#9a7be0", tip: "#e2d2ff" },
+  { name: T("흰색", "White"), deep: "#6b7f86", mid: "#dfe6e3", tip: "#ffffff" },
 ];
 const state = { ...PRESETS[1], speed: 1, color: 0 };
 const phone = matchMedia("(max-width:820px)").matches;
@@ -99,7 +124,7 @@ const TARGET = phone ? 9000 : 15000;
 // ---- scene ----
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
-catch { $("msg").textContent = "이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저로 열어 주세요."; throw new Error("no webgl"); }
+catch { $("msg").textContent = T("이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저로 열어 주세요.", "This device cannot open the 3D view. Please try another browser."); throw new Error("no webgl"); }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
@@ -138,7 +163,7 @@ function regrow() {
     let r = 0, y = 0; for (let i = 0; i < data.pos.length; i += 3) { r = Math.max(r, Math.hypot(data.pos[i], data.pos[i + 2])); y = Math.max(y, data.pos[i + 1]); }
     data.size = Math.max(r * 1.4, y * 0.95); data.mid = y * 0.46; frames.push(data); $("msg").hidden = true;
   };
-  worker.onerror = () => { $("msg").hidden = false; $("msg").textContent = "계산을 시작하지 못했어요. 새로고침해 주세요."; };
+  worker.onerror = () => { $("msg").hidden = false; $("msg").textContent = T("계산을 시작하지 못했어요. 새로고침해 주세요.", "The calculation could not start. Please reload the page."); };
   worker.postMessage({ id, fold: state.fold, branch: state.branch, up: state.up, seed: state.seed, target: TARGET });
 }
 const cDeep = new THREE.Color(), cMid = new THREE.Color(), cTip = new THREE.Color();
@@ -214,7 +239,8 @@ renderer.setAnimationLoop(tick);
 
 // ---- controls ----
 const fill = e => e.style.setProperty("--p", (e.value - e.min) / (e.max - e.min) * 100 + "%");
-function play(on) { playing = on; $("play").textContent = on ? "멈춤" : "재생"; }
+$("play").textContent = T("멈춤", "Pause");
+function play(on) { playing = on; $("play").textContent = on ? T("멈춤", "Pause") : T("재생", "Play"); }
 $("play").onclick = () => { if (!playing && done && t >= total - 1.01) t = 0; play(!playing); };
 $("time").oninput = e => { held = true; play(false); t = Math.min(e.target.value / 1000 * (total - 1), frames.length - 1); fill(e.target); };
 $("time").onchange = () => { held = false; };
@@ -222,7 +248,7 @@ $("rows").innerHTML = SLIDERS.map(s => `<div class="row"><label for="${s.id}">${
 $("presets").innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.name}</button>`).join("");
 $("colors").innerHTML = COLORS.map((c, i) => `<button data-i="${i}" aria-label="${c.name}" title="${c.name}" style="background:${c.mid}"></button>`).join("");
 function sync() {
-  for (const s of SLIDERS) { const e = $(s.id); e.value = state[s.id]; fill(e); $(s.id + "-o").textContent = s.id === "speed" ? state.speed + "배" : Math.round((state[s.id] - s.min) / (s.max - s.min) * 100); }
+  for (const s of SLIDERS) { const e = $(s.id); e.value = state[s.id]; fill(e); $(s.id + "-o").textContent = s.id === "speed" ? state.speed + T("배", "×") : Math.round((state[s.id] - s.min) / (s.max - s.min) * 100); }
   [...$("presets").children].forEach((b, i) => b.setAttribute("aria-pressed", ["fold", "branch", "up", "seed"].every(k => PRESETS[i][k] === state[k])));
   [...$("colors").children].forEach((b, i) => b.setAttribute("aria-pressed", i === state.color));
 }
