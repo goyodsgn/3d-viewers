@@ -15,6 +15,8 @@ button,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100vh;height:100dvh}
 </style>
+<script>if(/[?&]lang=en(&|$)/.test(location.search))document.documentElement.lang='en'</script>
+<style>html[lang=en]:not(.t) body{visibility:hidden}</style>
 </head>
 <body>
 <main>
@@ -104,6 +106,12 @@ main{display:flex;flex-direction:column;height:100vh;height:100dvh}
   <button id="fresh">처음 상태로 되돌리기</button>
 </aside>
 </main>
+<script>/* English page: replace every Korean string before anything is shown */
+if(document.documentElement.lang==='en'){document.title="The Fourth Axis";
+const text={"#msg": "Getting ready", "#over": "Overlay all slices", "#ttl": "The Fourth Axis", "#lead": "If the fourth axis is time, every moment of an object exists at once in one space. We see only the one we call now. Orange and red parts will grow in the next moment, blue parts will shrink.", "#clr": "Color", "#fresh": "Reset"},label={"#stage": "3D The Fourth Axis", "#zin": "Zoom in", "#zout": "Zoom out", "#play": "Pause", "#s": "Position along the fourth axis"};
+for(const k in text)document.querySelector(k).textContent=text[k];
+for(const k in label)document.querySelector(k).setAttribute('aria-label',label[k]);
+document.documentElement.classList.add('t')}</script>
 <script src="scene.js"></script>
 </body>
 </html>

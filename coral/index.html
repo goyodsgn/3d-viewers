@@ -15,6 +15,8 @@ button,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100vh;height:100dvh}
 </style>
+<script>if(/[?&]lang=en(&|$)/.test(location.search))document.documentElement.lang='en'</script>
+<style>html[lang=en]:not(.t) body{visibility:hidden}</style>
 </head>
 <body>
 <main>
@@ -95,6 +97,12 @@ main{display:flex;flex-direction:column;height:100vh;height:100dvh}
   <div class="row" id="again"><label for="seed" id="sdl">모양 번호</label><input id="seed" type="number" min="1" max="99999" step="1" inputmode="numeric"><button id="fresh">새 모양으로 키우기</button></div>
 </aside>
 </main>
+<script>/* English page: replace every Korean string before anything is shown */
+if(document.documentElement.lang==='en'){document.title="Coral growth viewer";
+const text={"#msg": "Preparing the coral", "#play": "Pause", "#ttl": "Coral Growth", "#lead": "The surface of a small sphere keeps expanding. When it runs out of room, it folds and branches.", "#clr": "Color", "#sdl": "Shape number", "#fresh": "Grow a new shape"},label={"#stage": "3D coral", "#time": "Growth stage"};
+for(const k in text)document.querySelector(k).textContent=text[k];
+for(const k in label)document.querySelector(k).setAttribute('aria-label',label[k]);
+document.documentElement.classList.add('t')}</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from "three";
